@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SafePath AI - Interactive Prototype</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .map-bg {
+            background-image: url('https://placehold.co/1000x800/1a202c/4a5568?text=Pallipalayam+Map');
+            background-size: cover;
+            background-position: center;
+        }
+        .alert-enter, .fade-in {
+            animation: slideIn 0.5s forwards;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* For custom scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #2d3748;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #4a5568;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #718096;
+        }
+        /* Route line styles */
+        .route-line {
+            position: absolute;
+            height: 4px;
+            transform-origin: 0 50%;
+            z-index: 10;
+        }
+        .spinner {
+            border: 2px solid #4a5568;
+            border-top: 2px solid #63b3ed;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white overflow-hidden h-screen">
+
+    <div class="flex h-screen">
+        
+        <div class="w-1/3 bg-gray-800 p-4 flex flex-col h-full shadow-2xl">
+            <div class="flex-shrink-0">
+                <h1 class="text-3xl font-bold text-cyan-400">SafePath AI</h1>
+                <p class="text-gray-400 mb-4">Predictive Safety for Pallipalayam</p>
+
+                <div class="flex bg-gray-700 rounded-lg p-1 mb-4">
+                    <button id="driverToggle" class="w-1/2 bg-cyan-500 text-white rounded-md py-2 font-semibold transition">Driver</button>
+                    <button id="plannerToggle" class="w-1/2 text-gray-300 py-2 font-semibold transition">Planner</button>
+                </div>
+            </div>
+
+            <div class="flex-grow overflow-y-auto custom-scrollbar pr-2">
+                <div id="driverPanel">
+                    <div class="bg-gray-700 p-4 rounded-lg mb-4">
+                        <h2 class="text-xl font-semibold mb-3">Plan Your Route</h2>
+                        <div class="space-y-3">
+                            <input type="text" id="fromInput" placeholder="From: Anna Nagar" class="w-full bg-gray-800 border border-gray-600 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                            <input type="text" id="toInput" placeholder="To: Textile Market" class="w-full bg-gray-800 border border-gray-600 rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                        </div>
+                        <div class="flex items-center justify-between mt-3">
+                            <div class="text-sm text-gray-400">Time of Day:</div>
+                            <div class="flex bg-gray-800 rounded-lg p-1">
+                                <button id="dayToggle" class="px-3 py-1 text-sm bg-cyan-500 rounded-md">Day</button>
+                                <button id="nightToggle" class="px-3 py-1 text-sm">Night</button>
+                            </div>
+                        </div>
+                        <button id="findRouteBtn" class="w-full bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-2 px-4 rounded-lg mt-4 transition-transform duration-200 active:scale-95">Get Safe Route</button>
+                    </div>
+
+                    <div id="routeResults" class="hidden space-y-3 mb-4">
+                        <div id="fastestRouteCard" class="bg-blue-900/50 border border-blue-500 p-3 rounded-lg cursor-pointer">
+                            <h3 class="font-bold text-blue-300">Fastest Route</h3>
+                            <p class="text-sm">12 mins | Risk Score: <span id="fastestRisk" class="font-bold">75</span></p>
+                        </div>
+                        <div id="safestRouteCard" class="bg-green-900/50 border-2 border-green-400 p-3 rounded-lg cursor-pointer">
+                             <h3 class="font-bold text-green-300">Safest Route ✨</h3>
+                            <p class="text-sm">15 mins | Risk Score: <span id="safestRisk" class="font-bold">22</span></p>
+                        </div>
+                    </div>
+                    
+                    <div id="alertBox" class="bg-gray-700 p-4 rounded-lg mb-4 min-h-[110px]">
+                         <p class="text-gray-400">Your real-time alerts will appear here.</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <button id="nearMissBtn" class="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-3 px-4 rounded-lg transition-transform duration-200 active:scale-95">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 inline-block mr-2" fill="none" viewBox="0- 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                            Report Near-Miss
+                        </button>
+                        <button id="sosBtn" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-lg transition-transform duration-200 active:scale-95">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 inline-block mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"> <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /> </svg>
+                            Emergency SOS
+                        </button>
+                    </div>
+                </div>
+
+                <div id="plannerPanel" class="hidden">
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div class="bg-red-900/50 p-4 rounded-lg text-center">
+                            <div id="liveRisks" class="text-4xl font-bold text-red-300">0</div>
+                            <div class="text-red-400">Live Predicted Risks</div>
+                        </div>
+                        <div class="bg-yellow-900/50 p-4 rounded-lg text-center">
+                            <div id="nearMisses" class="text-4xl font-bold text-yellow-300">0</div>
+                            <div class="text-yellow-400">Near-Misses Today</div>
+                        </div>
+                    </div>
+
+                     <div class="bg-gray-700 p-4 rounded-lg mb-4">
+                        <h2 class="text-xl font-semibold mb-2">Live Near-Miss Feed</h2>
+                        <div id="nearMissFeed" class="space-y-2 h-40 overflow-y-auto custom-scrollbar pr-2">
+                             <p class="text-gray-400 text-sm">Waiting for reports...</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-700 p-4 rounded-lg">
+                        <h2 class="text-xl font-semibold mb-2">Intervention Simulation</h2>
+                        <p class="text-sm text-gray-400 mb-3">Describe a problem to get an AI-powered solution.</p>
+                        <input type="text" id="problemInput" placeholder="e.g., Too many two-wheelers skidding on Mill Road" class="w-full bg-gray-800 border border-gray-600 rounded-md p-2 mb-2 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                        <button id="suggestSolutionBtn" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-transform duration-200 active:scale-95 mb-3">Suggest Solution ✨</button>
+                        
+                        <select id="interventionSelect" class="w-full bg-gray-800 border border-gray-600 rounded-md p-2 mb-3 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                            <option>Add Traffic Signal at Junction X</option>
+                            <option>Improve Street Lighting on Mill Road</option>
+                            <option>Make Market Street One-Way</option>
+                        </select>
+                        <button id="simulateBtn" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-4 rounded-lg transition-transform duration-200 active:scale-95">Run Simulation</button>
+                        <div id="simulationResult" class="mt-3 text-center text-green-400 font-semibold"></div>
+                    </div>
+                </div>
+            </div>
+             <button id="settingsBtn" class="mt-4 text-gray-400 hover:text-white flex items-center justify-center p-2 bg-gray-700 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0L8.12 5.12c-.67.21-1.3.57-1.85.93l-1.68-1.03c-1.44-.88-3.2.56-2.32 1.99l1.04 1.68c-.36.55-.72 1.18-.93 1.85l-1.99.38c-1.56.3-1.56 2.6 0 2.98l1.99.38c.21.67.57 1.3.93 1.85l-1.04 1.68c-.88 1.44.88 3.2 2.32 1.99l1.68-1.03c.55.36 1.18.72 1.85.93l.38 1.99c.3 1.56 2.6 1.56 2.98 0l.38-1.99c.67-.21 1.3-.57 1.85-.93l1.68 1.03c1.44.88 3.2-.56 2.32-1.99l-1.04-1.68c.36-.55-.72 1.18-.93 1.85l1.99-.38c-1.56-.3-1.56-2.6 0-2.98l-1.99-.38c-.21-.67-.57-1.3-.93-1.85l1.04-1.68c.88-1.44-.88-3.2-2.32-1.99l-1.68-1.03c-.55-.36-1.18-.72-1.85-.93L11.49 3.17zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" /></svg>
+                Personalization Settings
+            </button>
+        </div>
+
+        <div class="w-2/3 h-full bg-gray-700 relative map-bg" id="mapContainer">
+            </div>
+    </div>
+
+    <div id="modalContainer">
+        <div id="settingsModal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+            <div class="bg-gray-800 rounded-lg p-8 w-full max-w-md shadow-2xl">
+                <h2 class="text-2xl font-bold mb-6">Personalization</h2>
+                <div class="space-y-4">
+                    <label class="flex items-center">
+                        <input type="checkbox" id="avoidLit" class="h-5 w-5 rounded bg-gray-700 border-gray-600 text-cyan-500 focus:ring-cyan-500">
+                        <span class="ml-3 text-gray-300">Avoid Poorly Lit Areas</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="avoidHighways" class="h-5 w-5 rounded bg-gray-700 border-gray-600 text-cyan-500 focus:ring-cyan-500">
+                        <span class="ml-3 text-gray-300">Avoid Highways</span>
+                    </label>
+                    <label class="flex items-center">
+                        <input type="checkbox" id="preferCCTV" class="h-5 w-5 rounded bg-gray-700 border-gray-600 text-cyan-500 focus:ring-cyan-500">
+                        <span class="ml-3 text-gray-300">Prefer CCTV-Monitored Zones</span>
+                    </label>
+                </div>
+                <div class="mt-8 text-right">
+                    <button class="closeModalBtn bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-6 rounded-lg transition">Close</button>
+                </div>
+            </div>
+        </div>
+        <div id="aiAnalysisModal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+            <div class="bg-gray-800 rounded-lg p-8 w-full max-w-lg shadow-2xl">
+                <h2 class="text-2xl font-bold mb-4 text-purple-300 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2" viewBox="0 0 20 20" fill="currentColor"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" /></svg>
+                    Gemini AI: Incident Analysis
+                </h2>
+                <div id="aiAnalysisContent" class="text-gray-300 space-y-4">
+                    </div>
+                <div class="mt-8 text-right">
+                    <button class="closeModalBtn bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-6 rounded-lg transition">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- STATE MANAGEMENT ---
+            const state = {
+                userType: 'driver',
+                timeOfDay: 'day',
+                risks: [],
+                nearMissCount: 0,
+                preferences: { avoidLit: false, avoidHighways: false, preferCCTV: false }
+            };
+
+            // --- DOM ELEMENTS ---
+            const driverToggle = document.getElementById('driverToggle');
+            const plannerToggle = document.getElementById('plannerToggle');
+            const driverPanel = document.getElementById('driverPanel');
+            const plannerPanel = document.getElementById('plannerPanel');
+            const mapContainer = document.getElementById('mapContainer');
+            const alertBox = document.getElementById('alertBox');
+            const nearMissBtn = document.getElementById('nearMissBtn');
+            const sosBtn = document.getElementById('sosBtn');
+            const liveRisksEl = document.getElementById('liveRisks');
+            const nearMissesEl = document.getElementById('nearMisses');
+            const nearMissFeed = document.getElementById('nearMissFeed');
+            const simulateBtn = document.getElementById('simulateBtn');
+            const simulationResult = document.getElementById('simulationResult');
+            const findRouteBtn = document.getElementById('findRouteBtn');
+            const routeResults = document.getElementById('routeResults');
+            const dayToggle = document.getElementById('dayToggle');
+            const nightToggle = document.getElementById('nightToggle');
+            const fastestRouteCard = document.getElementById('fastestRouteCard');
+            const safestRouteCard = document.getElementById('safestRouteCard');
+            const fastestRiskEl = document.getElementById('fastestRisk');
+            const safestRiskEl = document.getElementById('safestRisk');
+            const suggestSolutionBtn = document.getElementById('suggestSolutionBtn');
+            const interventionSelect = document.getElementById('interventionSelect');
+            
+            // Modal Elements
+            const modalContainer = document.getElementById('modalContainer');
+            const settingsBtn = document.getElementById('settingsBtn');
+            const settingsModal = document.getElementById('settingsModal');
+            const aiAnalysisModal = document.getElementById('aiAnalysisModal');
+            const aiAnalysisContent = document.getElementById('aiAnalysisContent');
+            const avoidLitCheck = document.getElementById('avoidLit');
+            const avoidHighwaysCheck = document.getElementById('avoidHighways');
+            const preferCCTVCheck = document.getElementById('preferCCTV');
+
+            // --- MOCK DATA & LOCATIONS ---
+            const locations = {
+                "Anna Nagar": { x: 15, y: 20 },
+                "Textile Market": { x: 80, y: 75 },
+                "Bus Stand": { x: 50, y: 50 },
+                "Mill Road": { x: 60, y: 30 },
+                "Junction X": { x: 45, y: 60 },
+            };
+            
+            const baseRisks = [
+                { id: 1, x: 48, y: 62, reason: 'High Traffic Junction', type: 'traffic', details: 'Known for high congestion and frequent jaywalking by pedestrians.' },
+                { id: 2, x: 75, y: 40, reason: 'Sharp Turn', type: 'road', details: 'This is a blind turn with poor visibility, especially for larger vehicles.' },
+                { id: 3, x: 25, y: 80, reason: 'Frequent Jaywalking', type: 'pedestrian', details: 'Near a local market, pedestrians often cross without warning.' },
+            ];
+            
+            const nightRisks = [
+                { id: 4, x: 65, y: 28, reason: 'Poorly Lit Area', type: 'lighting', details: 'Streetlights in this area are often non-functional, reducing visibility.' },
+                { id: 5, x: 20, y: 55, reason: 'Known Crime Spot', type: 'crime', details: 'Local reports indicate a higher number of incidents in this area after dark.' }
+            ];
+
+            // --- GEMINI API SIMULATION ---
+            async function callGeminiAPI(prompt, targetElement) {
+                targetElement.innerHTML = `<div class="flex items-center justify-center"><div class="spinner mr-2"></div><span>Analyzing with Gemini...</span></div>`;
+                
+                await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate API latency
+
+                let response = "I'm sorry, I couldn't process that request. Please try again.";
+
+                if (prompt.includes("driver assistant")) {
+                    response = `<div class="fade-in">
+                        <p class="text-blue-300">"This junction is tricky! It gets very crowded with buses and autos, and people often cross the road unexpectedly. My tip: keep your speed down and be extra watchful for pedestrians suddenly stepping out."</p>
+                    </div>`;
+                } else if (prompt.includes("traffic safety analyst")) {
+                    response = `<div class="fade-in">
+                        <p class="mb-3">The report of "sudden braking due to a pedestrian" at Junction X suggests a conflict between vehicle and pedestrian flow, a common issue in mixed-traffic areas like Pallipalayam. The root cause is likely a combination of inadequate pedestrian crossing infrastructure and high vehicle speeds.</p>
+                        <strong class="text-purple-300 block mb-2">Recommended Low-Cost Countermeasures:</strong>
+                        <ul class="list-disc list-inside text-sm">
+                            <li>Install high-visibility zebra crossing paint and 'Pedestrian Crossing' signboards.</li>
+                            <li>Consider installing temporary barricades to channel pedestrians to a single crossing point.</li>
+                            <li>Request a temporary increase in traffic police presence during peak hours to monitor pedestrian behavior.</li>
+                        </ul>
+                    </div>`;
+                } else if (prompt.includes("urban traffic planner")) {
+                    response = `Install rumble strips before the Mill Road curve`;
+                }
+                
+                targetElement.innerHTML = response;
+                return response;
+            }
+
+
+            // --- UI UPDATE FUNCTIONS ---
+            function switchUserType(type) {
+                state.userType = type;
+                if (type === 'driver') {
+                    driverToggle.classList.add('bg-cyan-500', 'text-white');
+                    driverToggle.classList.remove('text-gray-300');
+                    plannerToggle.classList.add('text-gray-300');
+                    plannerToggle.classList.remove('bg-cyan-500', 'text-white');
+                    driverPanel.style.display = 'block';
+                    plannerPanel.style.display = 'none';
+                } else {
+                    plannerToggle.classList.add('bg-cyan-500', 'text-white');
+                    plannerToggle.classList.remove('text-gray-300');
+                    driverToggle.classList.add('text-gray-300');
+                    driverToggle.classList.remove('bg-cyan-500', 'text-white');
+                    plannerPanel.style.display = 'block';
+                    driverPanel.style.display = 'none';
+                }
+            }
+            
+            function switchTimeOfDay(time) {
+                state.timeOfDay = time;
+                 if (time === 'day') {
+                    dayToggle.classList.add('bg-cyan-500');
+                    nightToggle.classList.remove('bg-cyan-500');
+                } else {
+                    nightToggle.classList.add('bg-cyan-500');
+                    dayToggle.classList.remove('bg-cyan-500');
+                }
+                updateRisks();
+            }
+
+            function updateRisks() {
+                let currentRisks = [...baseRisks];
+                if (state.timeOfDay === 'night') {
+                    currentRisks.push(...nightRisks);
+                }
+                state.risks = currentRisks;
+                liveRisksEl.textContent = state.risks.length;
+                renderMap();
+            }
+
+            function renderMap() {
+                mapContainer.innerHTML = '';
+                state.risks.forEach(risk => {
+                    const riskEl = document.createElement('div');
+                    riskEl.className = 'absolute bg-red-500/50 border-2 border-red-500 rounded-full flex items-center justify-center animate-pulse';
+                    riskEl.style.left = `${risk.x}%`;
+                    riskEl.style.top = `${risk.y}%`;
+                    riskEl.style.width = '50px';
+                    riskEl.style.height = '50px';
+                    riskEl.style.transform = 'translate(-50%, -50%)';
+                    riskEl.title = risk.reason;
+                    mapContainer.appendChild(riskEl);
+                });
+            }
+            
+            function drawRoute(points, color) {
+                for (let i = 0; i < points.length - 1; i++) {
+                    const p1 = points[i];
+                    const p2 = points[i+1];
+                    const dx = p2.x - p1.x;
+                    const dy = p2.y - p1.y;
+                    const length = Math.sqrt(dx*dx + dy*dy);
+                    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+                    
+                    const line = document.createElement('div');
+                    line.className = 'route-line';
+                    line.style.backgroundColor = color;
+                    line.style.left = `${p1.x}%`;
+                    line.style.top = `${p1.y}%`;
+                    line.style.width = `${length}%`;
+                    line.style.transform = `rotate(${angle}deg)`;
+                    mapContainer.appendChild(line);
+                }
+            }
+            
+            function calculateRiskScore(routePoints) {
+                let score = Math.floor(Math.random() * 20);
+                state.risks.forEach(risk => {
+                    for (const point of routePoints) {
+                        const dist = Math.sqrt(Math.pow(point.x - risk.x, 2) + Math.pow(point.y - risk.y, 2));
+                        if (dist < 10) { score += 30; }
+                    }
+                });
+                if(state.preferences.avoidLit && state.timeOfDay === 'night'){ score += 20; }
+                if(state.preferences.avoidHighways){ score += 15; }
+                return Math.min(score, 100);
+            }
+
+            function handleAskAIWhy(risk) {
+                const prompt = `You are a helpful driving assistant. A driver in Pallipalayam, India is approaching a high-risk zone: ${risk.reason}. Details: ${risk.details}. Explain why this is risky and give one simple tip.`;
+                const contentDiv = document.createElement('div');
+                alertBox.appendChild(contentDiv);
+                callGeminiAPI(prompt, contentDiv);
+            }
+
+            // --- EVENT HANDLERS ---
+            driverToggle.addEventListener('click', () => switchUserType('driver'));
+            plannerToggle.addEventListener('click', () => switchUserType('planner'));
+            dayToggle.addEventListener('click', () => switchTimeOfDay('day'));
+            nightToggle.addEventListener('click', () => switchTimeOfDay('night'));
+            
+            findRouteBtn.addEventListener('click', () => {
+                updateRisks();
+                const start = locations["Anna Nagar"], end = locations["Textile Market"];
+                const mid1 = locations["Bus Stand"], mid2 = locations["Junction X"], mid3 = locations["Mill Road"];
+                const fastestRoutePoints = [start, mid2, end];
+                let safestRoutePoints = [start, mid1, mid3, end];
+                if (state.timeOfDay === 'night' && state.preferences.avoidLit) {
+                   safestRoutePoints = [start, {x:10, y:40}, {x:50, y:85}, end]; 
+                }
+                renderMap();
+                drawRoute(fastestRoutePoints, 'rgba(59, 130, 246, 0.7)');
+                drawRoute(safestRoutePoints, 'rgba(52, 211, 153, 0.9)');
+                fastestRiskEl.textContent = calculateRiskScore(fastestRoutePoints);
+                safestRiskEl.textContent = calculateRiskScore(safestRoutePoints);
+                routeResults.classList.remove('hidden');
+                alertBox.innerHTML = `<div class="alert-enter text-green-300"><strong class="block text-lg">Safest Route Selected</strong><p class="text-sm">Navigating via safer roads. Drive carefully!</p></div>`;
+            });
+            
+            nearMissBtn.addEventListener('click', () => {
+                state.nearMissCount++;
+                nearMissesEl.textContent = state.nearMissCount;
+
+                if (state.nearMissCount === 1) nearMissFeed.innerHTML = '';
+                
+                const report = document.createElement('div');
+                report.className = 'bg-gray-800 p-2 rounded-md text-sm alert-enter';
+                report.innerHTML = `<div><span class="font-bold text-yellow-400">[${new Date().toLocaleTimeString()}]</span> Report from Junction X: Sudden braking.</div>
+                <button class="analyzeBtn text-xs bg-purple-600 hover:bg-purple-700 px-2 py-1 rounded mt-1">Analyze Incident ✨</button>`;
+                nearMissFeed.prepend(report);
+            });
+            
+            sosBtn.addEventListener('click', () => {
+                sosBtn.textContent = 'Contacting Authorities...';
+                sosBtn.classList.add('bg-blue-600');
+                sosBtn.classList.remove('bg-red-600', 'hover:bg-red-700');
+                setTimeout(() => {
+                    alertBox.innerHTML = `<div class="alert-enter text-blue-300"><strong class="block text-lg">SOS Activated</strong><p class="text-sm">Your location has been shared with emergency services and trusted contacts.</p></div>`;
+                }, 1500);
+            });
+
+            suggestSolutionBtn.addEventListener('click', async (e) => {
+                const problem = document.getElementById('problemInput').value;
+                if (!problem) return;
+                const button = e.target;
+                const originalText = button.innerHTML;
+                button.innerHTML = `<div class="flex items-center justify-center"><div class="spinner mr-2"></div><span>Generating...</span></div>`;
+                button.disabled = true;
+                
+                const prompt = `You are an urban traffic planner. Based on the user's problem: '${problem}', suggest a single, specific, and testable intervention. Your response should be a short phrase suitable for a dropdown menu.`;
+
+                const dummyDiv = document.createElement('div'); // Temporary element
+                const suggestion = await callGeminiAPI(prompt, dummyDiv);
+
+                const newOption = document.createElement('option');
+                newOption.value = suggestion;
+                newOption.textContent = suggestion;
+                interventionSelect.prepend(newOption);
+                interventionSelect.selectedIndex = 0;
+                
+                button.innerHTML = originalText;
+                button.disabled = false;
+            });
+            
+            simulateBtn.addEventListener('click', () => {
+                simulationResult.textContent = 'Running simulation...';
+                setTimeout(() => {
+                    const reduction = Math.floor(Math.random() * (45 - 20 + 1) + 20);
+                    simulationResult.textContent = `Predicted risk reduction: ${reduction}%`;
+                }, 2000);
+            });
+
+            // --- EVENT DELEGATION for dynamic elements ---
+            document.body.addEventListener('click', (e) => {
+                if (e.target.classList.contains('closeModalBtn')) {
+                    settingsModal.classList.add('hidden');
+                    aiAnalysisModal.classList.add('hidden');
+                }
+                if (e.target.classList.contains('analyzeBtn')) {
+                    aiAnalysisModal.classList.remove('hidden');
+                    const prompt = "You are a traffic safety analyst. A 'near-miss' event was reported at 'Junction X' involving 'Sudden braking due to pedestrian'. Provide a concise, one-paragraph summary of potential root causes and suggest 2-3 immediate, low-cost countermeasures for a city planner in Pallipalayam, India.";
+                    callGeminiAPI(prompt, aiAnalysisContent);
+                }
+                if (e.target.classList.contains('askAiBtn')) {
+                    const riskId = e.target.dataset.riskId;
+                    const risk = state.risks.find(r => r.id == riskId);
+                    if (risk) {
+                       handleAskAIWhy(risk);
+                       e.target.style.display = 'none';
+                    }
+                }
+            });
+
+
+            // Modal Logic
+            settingsBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
+            avoidLitCheck.addEventListener('change', (e) => state.preferences.avoidLit = e.target.checked);
+            avoidHighwaysCheck.addEventListener('change', (e) => state.preferences.avoidHighways = e.target.checked);
+            preferCCTVCheck.addEventListener('change', (e) => state.preferences.preferCCTV = e.target.checked);
+
+
+            // --- INITIALIZATION ---
+            function init() {
+                updateRisks();
+                setTimeout(() => {
+                    if (state.userType === 'driver') {
+                        const randomRisk = state.risks[Math.floor(Math.random() * state.risks.length)];
+                        alertBox.innerHTML = `
+                        <div class="alert-enter text-red-300">
+                            <strong class="block text-lg">Upcoming Risk Zone!</strong>
+                            <p class="text-sm">Approaching a known high-risk area: ${randomRisk.reason}.</p>
+                            <button class="askAiBtn text-xs bg-blue-600 hover:bg-blue-700 px-2 py-1 rounded mt-2" data-risk-id="${randomRisk.id}">Ask AI Why ✨</button>
+                        </div>`;
+                    }
+                }, 5000);
+            }
+
+            init();
+        });
+    </script>
+</body>
+</html>
